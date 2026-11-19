@@ -2,7 +2,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import pygame
 import pytest
 
 from game_of_life.event_handling import Clock, EventType
@@ -10,7 +9,6 @@ from game_of_life.game_logic import ClassicGameOfLife
 from game_of_life.main import compose_game
 from game_of_life.ui import UI, UIBuilder
 from game_of_life.ui_factory import UIBuilderFactory
-
 
 CONFIG_PATH = Path(__file__).parents[2] / "game_of_life" / "config" / "ui_config.json"
 
@@ -68,6 +66,9 @@ class HeadlessUIBuilder(UIBuilder):
         self.ui = ui
         self.window_size: tuple[int, int] | None = None
         self.grid_shape: tuple[int, int] | None = None
+
+    def _reset(self) -> None:
+        pass
 
     def build_window(self, width: int, height: int) -> None:
         self.window_size = (width, height)

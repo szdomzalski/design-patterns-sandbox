@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from .event_handling import Event, EventSubscriber, EventType
+from .event_handling import EventSubscriber, EventType
 from .ui import UI, UIBuilder, UIBuilderError, UIButton, UIColor, UIElement, UIWindow
 
 UI_FRAME_RATE = 60
@@ -354,18 +354,6 @@ class TkinterUI(UI, EventSubscriber):
             element: UIElement
             element.attach(self)
 
-    def notify(self, event: Event) -> None:
-        """Forward control events to subscribers of the complete UI.
-
-        Args:
-            event: Event published by a child control.
-
-        Returns:
-            None.
-        """
-        # TODO: Consider implementing notify as part of UIElement class
-        self.publish(event.event_type, event.payload)
-
     def render(self, board_state: np.ndarray) -> None:
         """Draw the current board and ensure native controls exist.
 
@@ -438,18 +426,6 @@ class TkinterUI(UI, EventSubscriber):
 
 class TkinterUIBuilder(UIBuilder):
     """Build complete Tkinter UIs while enforcing component construction order."""
-
-    def __init__(self) -> None:
-        """Initialize an empty builder.
-
-        Args:
-            None.
-
-        Returns:
-            None.
-        """
-        # TODO: Consider implementing __init__ method in the base UIBuilder class
-        self._reset()
 
     def _reset(self) -> None:
         """Clear builder state so it can construct another UI.

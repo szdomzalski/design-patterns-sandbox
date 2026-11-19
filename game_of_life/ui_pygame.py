@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 import pygame
 
-from .event_handling import Event, EventSubscriber, EventType
+from .event_handling import EventSubscriber, EventType
 from .ui import UI, UIBuilder, UIBuilderError, UIButton, UIColor, UIElement, UIWindow
 
 UI_FRAME_RATE = 60
@@ -329,17 +329,6 @@ class PygameUI(UI, EventSubscriber):
             element: UIElement
             element.attach(self)
 
-    def notify(self, event: Event) -> None:
-        """Forward child control events to subscribers of the complete UI.
-
-        Args:
-            event: The child control event to forward.
-
-        Returns:
-            None.
-        """
-        self.publish(event.event_type, event.payload)
-
     def render(self, board_state: np.ndarray) -> None:
         """Draw the board and controls, then present the frame.
 
@@ -470,17 +459,6 @@ class PygameUI(UI, EventSubscriber):
 
 class PygameUIBuilder(UIBuilder):
     """Build complete Pygame UIs while enforcing component construction order."""
-
-    def __init__(self) -> None:
-        """Initialize an empty builder.
-
-        Args:
-            None.
-
-        Returns:
-            None.
-        """
-        self._reset()
 
     def _reset(self) -> None:
         """Clear builder state so it can construct another UI.

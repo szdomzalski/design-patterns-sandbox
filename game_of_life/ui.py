@@ -5,7 +5,7 @@ from enum import Enum
 from typing import Any
 
 from .config_loader import UIConfig
-from .event_handling import EventPublisher, EventType
+from .event_handling import Event, EventPublisher, EventType
 
 
 class UIColor(Enum):
@@ -134,6 +134,17 @@ class UI(EventPublisher, ABC):
             None.
         """
 
+    def notify(self, event: Event) -> None:
+        """Forward control events to subscribers of the complete UI.
+
+        Args:
+            event: Event published by a child control.
+
+        Returns:
+            None.
+        """
+        self.publish(event.event_type, event.payload)
+
 
 class UIBuilderError(RuntimeError):
     """Report invalid UI builder operation order or incomplete products."""
@@ -141,6 +152,28 @@ class UIBuilderError(RuntimeError):
 
 class UIBuilder(ABC):
     """Define the interface for building UI objects in a prescribed sequence."""
+
+    def __init__(self) -> None:
+        """Initialize an empty builder.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
+        self._reset()
+
+    @abstractmethod
+    def _reset() -> None:
+        """Clear builder state so it can construct another UI.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
 
     @abstractmethod
     def build_window(self, width: int, height: int) -> None:

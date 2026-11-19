@@ -1,4 +1,11 @@
-from game_of_life.event_handling import Clock, Event, EventPublisher, EventSubscriber, EventType, Ticker
+from game_of_life.event_handling import (
+    Clock,
+    Event,
+    EventPublisher,
+    EventSubscriber,
+    EventType,
+    Ticker,
+)
 
 
 class RecordingSubscriber(EventSubscriber):

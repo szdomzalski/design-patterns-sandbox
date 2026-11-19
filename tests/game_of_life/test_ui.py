@@ -52,6 +52,9 @@ class RecordingBuilder(UIBuilder):
         self.calls: list[tuple[Any, ...]] = []
         self.ui = NullUI()
 
+    def _reset(self) -> None:
+        self.calls.clear()
+
     def build_window(self, width: int, height: int) -> None:
         self.calls.append(("window", width, height))
 
