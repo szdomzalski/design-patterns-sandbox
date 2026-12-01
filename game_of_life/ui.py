@@ -4,6 +4,8 @@ from abc import ABC, abstractmethod
 from enum import Enum
 from typing import Any
 
+import numpy as np
+
 from .config_loader import UIConfig
 from .event_handling import Event, EventPublisher, EventType
 
@@ -90,16 +92,41 @@ class UIButton(UIElement):
 class UI(EventPublisher, ABC):
     """Define input, rendering, frame pacing, and shutdown operations for a UI."""
 
+    @property
     @abstractmethod
-    def render(self, board_state: Any) -> None:
-        """Redraw the UI according to the current game state.
+    def grid(self) -> UIElement:
+        """Return the UI element used to render the board."""
+
+    @property
+    @abstractmethod
+    def screen(self) -> UIWindow:
+        """Return the window used to render the UI."""
+
+    @property
+    @abstractmethod
+    def buttons(self) -> list[UIButton]:
+        """Return the buttons used to control the board."""
+
+    @property
+    @abstractmethod
+    def sliders(self) -> list[UIElement]:
+        """Return the sliders used to control the board."""
+
+    def render(self, board_state: np.ndarray) -> None:
+        """Draw the current board and ensure native controls exist.
 
         Args:
-            board_state: The current game state to render.
+            board_state: Current simulation board.
 
         Returns:
             None.
         """
+        self.screen.clear()
+        self.grid.draw(self.screen, board_state=board_state)
+        for button in self.buttons:
+            button.draw(self.screen)
+        for slider in self.sliders:
+            slider.draw(self.screen)
 
     @abstractmethod
     def process_events(self) -> None:

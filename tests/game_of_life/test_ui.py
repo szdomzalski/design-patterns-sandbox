@@ -11,7 +11,7 @@ from game_of_life.config_loader import (
     WindowSpec,
 )
 from game_of_life.event_handling import Event, EventSubscriber, EventType
-from game_of_life.ui import UI, UIBuilder, UIButton, UIDirector, UIWindow
+from game_of_life.ui import UI, UIBuilder, UIButton, UIDirector, UIElement, UIWindow
 
 
 class StubUIButton(UIButton):
@@ -31,6 +31,22 @@ class RecordingSubscriber(EventSubscriber):
 
 class NullUI(UI):
     """Provide an inert product for recording builder calls."""
+
+    @property
+    def grid(self) -> UIElement:
+        raise NotImplementedError("NullUI does not expose a grid")
+
+    @property
+    def screen(self) -> UIWindow:
+        raise NotImplementedError("NullUI does not expose a screen")
+
+    @property
+    def buttons(self) -> list[UIButton]:
+        return []
+
+    @property
+    def sliders(self) -> list[UIElement]:
+        return []
 
     def render(self, board_state: Any) -> None:
         pass

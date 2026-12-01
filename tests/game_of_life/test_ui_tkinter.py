@@ -31,11 +31,14 @@ def test_ui_forwards_events_from_its_controls(monkeypatch: pytest.MonkeyPatch) -
     button = TkinterUIButton("Start", 100, 20, 0, 0, EventType.UI_START)
     assert isinstance(button, UIButton)
 
+    screen = TkinterUIWindow(100, 100)
     ui = TkinterUI(
-        TkinterUIWindow(100, 100),
+        screen,
         TkinterUIGrid(n_cells_x=1, n_cells_y=1, cell_width=1, cell_height=1),
         [button],
     )
+    assert ui.screen is screen
+
     subscriber = RecordingSubscriber()
     ui.attach(subscriber)
 

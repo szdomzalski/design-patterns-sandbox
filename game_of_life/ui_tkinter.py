@@ -343,33 +343,32 @@ class TkinterUI(UI, EventSubscriber):
             None.
         """
         super().__init__()
-        self.screen = screen
-        self.screen.setup()
-        self.screen.set_close_handler(self._on_close)
-        self.grid = grid
-        self.buttons = buttons
-        self.sliders = sliders or []
+        self._screen = screen
+        self._screen.setup()
+        self._screen.set_close_handler(self._on_close)
+        self._grid = grid
+        self._buttons = buttons
+        self._sliders = sliders or []
         self._frame_started_at = monotonic()
-        for element in [*self.buttons, *self.sliders]:
+        for element in [*self._buttons, *self._sliders]:
             element: UIElement
             element.attach(self)
 
-    def render(self, board_state: np.ndarray) -> None:
-        """Draw the current board and ensure native controls exist.
+    @property
+    def screen(self) -> TkinterUIWindow:
+        return self._screen
 
-        Args:
-            board_state: Current simulation board.
+    @property
+    def grid(self) -> TkinterUIGrid:
+        return self._grid
 
-        Returns:
-            None.
-        """
-        # TODO: Consider implementing part of render as part of UIElement class
-        self.screen.clear()
-        self.grid.draw(self.screen, board_state=board_state)
-        for button in self.buttons:
-            button.draw(self.screen)
-        for slider in self.sliders:
-            slider.draw(self.screen)
+    @property
+    def buttons(self) -> list[TkinterUIButton]:
+        return self._buttons
+
+    @property
+    def sliders(self) -> list[TkinterUISlider]:
+        return self._sliders
 
     def process_events(self) -> None:
         """Process pending Tk events and report a closed window.

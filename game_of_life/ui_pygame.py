@@ -317,17 +317,33 @@ class PygameUI(UI, EventSubscriber):
             None.
         """
         super().__init__()
-        self.screen = screen
-        self.screen.setup()
-        self.grid = grid
-        self.buttons = buttons
-        self.sliders = sliders or []
+        self._screen = screen
+        self._screen.setup()
+        self._grid = grid
+        self._buttons = buttons
+        self._sliders = sliders or []
         # This clock only caps UI frames. Simulation generations are scheduled
         # separately by Ticker using its injected monotonic Clock.
         self.frame_clock = pygame.time.Clock()
-        for element in [*self.buttons, *self.sliders]:
+        for element in [*self._buttons, *self._sliders]:
             element: UIElement
             element.attach(self)
+
+    @property
+    def screen(self) -> PygameUIWindow:
+        return self._screen
+
+    @property
+    def grid(self) -> PygameUIGrid:
+        return self._grid
+
+    @property
+    def buttons(self) -> list[PygameUIButton]:
+        return self._buttons
+
+    @property
+    def sliders(self) -> list[PygameUISlider]:
+        return self._sliders
 
     def render(self, board_state: np.ndarray) -> None:
         """Draw the board and controls, then present the frame.
@@ -338,10 +354,7 @@ class PygameUI(UI, EventSubscriber):
         Returns:
             None.
         """
-        self.screen.clear()
-        self.grid.draw(self.screen, board_state=board_state)
-        self._draw_buttons()
-        self._draw_sliders()
+        super().render(board_state)
         pygame.display.flip()
 
     def close(self) -> None:
@@ -384,30 +397,6 @@ class PygameUI(UI, EventSubscriber):
             None.
         """
         self.frame_clock.tick(UI_FRAME_RATE)
-
-    def _draw_buttons(self) -> None:
-        """Draw each configured button.
-
-        Args:
-            None.
-
-        Returns:
-            None.
-        """
-        for button in self.buttons:
-             button.draw(self.screen)
-
-    def _draw_sliders(self) -> None:
-        """Draw each configured slider.
-
-        Args:
-            None.
-
-        Returns:
-            None.
-        """
-        for slider in self.sliders:
-            slider.draw(self.screen)
 
     def _process_click(self, event: pygame.event.Event) -> None:
         """Dispatch a mouse click to a button or slider.
