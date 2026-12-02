@@ -7,7 +7,7 @@ import pytest
 from game_of_life.event_handling import Clock, EventType
 from game_of_life.game_logic import ClassicGameOfLife
 from game_of_life.main import compose_game
-from game_of_life.ui import UI, UIBuilder, UIButton, UIElement, UIWindow
+from game_of_life.ui import UI, UIBuilder, UIElement, UIWindow
 from game_of_life.ui_factory import UIBuilderFactory
 
 CONFIG_PATH = Path(__file__).parents[2] / "game_of_life" / "config" / "ui_config.json"
@@ -43,14 +43,6 @@ class ScriptedUI(UI):
     @property
     def screen(self) -> UIWindow:
         raise NotImplementedError("ScriptedUI does not expose a screen")
-
-    @property
-    def buttons(self) -> list[UIButton]:
-        return []
-
-    @property
-    def sliders(self) -> list[UIElement]:
-        return []
 
     def render(self, board_state: Any) -> None:
         self.rendered_boards.append(board_state.copy())

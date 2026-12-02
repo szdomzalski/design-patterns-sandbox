@@ -326,7 +326,7 @@ class TkinterUISlider(UIElement):
         self.publish(self.event, self.value)
 
 
-class TkinterUI(UI, EventSubscriber):
+class TkinterUI(UI[TkinterUIWindow, TkinterUIGrid, TkinterUIButton, TkinterUISlider], EventSubscriber):
     """Implement UI input, rendering, and frame pacing with Tkinter."""
 
     def __init__(self, screen: TkinterUIWindow, grid: TkinterUIGrid,
@@ -342,33 +342,13 @@ class TkinterUI(UI, EventSubscriber):
         Returns:
             None.
         """
-        super().__init__()
-        self._screen = screen
-        self._screen.setup()
-        self._screen.set_close_handler(self._on_close)
-        self._grid = grid
-        self._buttons = buttons
-        self._sliders = sliders or []
+        super().__init__(screen, grid, buttons, sliders)
+        self.screen.setup()
+        self.screen.set_close_handler(self._on_close)
         self._frame_started_at = monotonic()
-        for element in [*self._buttons, *self._sliders]:
+        for element in [*self.buttons, *self.sliders]:
             element: UIElement
             element.attach(self)
-
-    @property
-    def screen(self) -> TkinterUIWindow:
-        return self._screen
-
-    @property
-    def grid(self) -> TkinterUIGrid:
-        return self._grid
-
-    @property
-    def buttons(self) -> list[TkinterUIButton]:
-        return self._buttons
-
-    @property
-    def sliders(self) -> list[TkinterUISlider]:
-        return self._sliders
 
     def process_events(self) -> None:
         """Process pending Tk events and report a closed window.
@@ -423,23 +403,8 @@ class TkinterUI(UI, EventSubscriber):
         self.publish(EventType.UI_QUIT)
 
 
-class TkinterUIBuilder(UIBuilder):
+class TkinterUIBuilder(UIBuilder[TkinterUIWindow, TkinterUIGrid, TkinterUIButton, TkinterUISlider]):
     """Build complete Tkinter UIs while enforcing component construction order."""
-
-    def _reset(self) -> None:
-        """Clear builder state so it can construct another UI.
-
-        Args:
-            None.
-
-        Returns:
-            None.
-        """
-        # TODO: Consider implementing _reset method in the base UIBuilder class
-        self.screen: TkinterUIWindow | None = None
-        self.grid: TkinterUIGrid | None = None
-        self.buttons: list[TkinterUIButton] = []
-        self.sliders: list[TkinterUISlider] = []
 
     def build_window(self, width: int, height: int) -> None:
         """Start building a UI by creating its window.

@@ -40,14 +40,6 @@ class NullUI(UI):
     def screen(self) -> UIWindow:
         raise NotImplementedError("NullUI does not expose a screen")
 
-    @property
-    def buttons(self) -> list[UIButton]:
-        return []
-
-    @property
-    def sliders(self) -> list[UIElement]:
-        return []
-
     def render(self, board_state: Any) -> None:
         pass
 

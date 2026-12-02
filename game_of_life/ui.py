@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 import numpy as np
 
@@ -89,28 +89,44 @@ class UIButton(UIElement):
         self.publish(self.event)
 
 
-class UI(EventPublisher, ABC):
+# These type variables share the UI and builder implementations while preserving
+# each backend's concrete component types.
+WindowT = TypeVar("WindowT", bound=UIWindow)
+GridT = TypeVar("GridT", bound=UIElement)
+ButtonT = TypeVar("ButtonT", bound=UIButton)
+SliderT = TypeVar("SliderT", bound=UIElement)
+
+
+class UI(EventPublisher, ABC, Generic[WindowT, GridT, ButtonT, SliderT]):
     """Define input, rendering, frame pacing, and shutdown operations for a UI."""
 
+    def __init__(
+        self,
+        screen: WindowT | None = None,
+        grid: GridT | None = None,
+        buttons: list[ButtonT] | None = None,
+        sliders: list[SliderT] | None = None,
+    ) -> None:
+        """Store the shared UI components and initialize event publishing."""
+        super().__init__()
+        self._screen = screen
+        self._grid = grid
+        self.buttons = buttons if buttons is not None else []
+        self.sliders = sliders if sliders is not None else []
+
     @property
-    @abstractmethod
-    def grid(self) -> UIElement:
+    def grid(self) -> GridT:
         """Return the UI element used to render the board."""
+        if self._grid is None:
+            raise RuntimeError("UI grid has not been configured")
+        return self._grid
 
     @property
-    @abstractmethod
-    def screen(self) -> UIWindow:
+    def screen(self) -> WindowT:
         """Return the window used to render the UI."""
-
-    @property
-    @abstractmethod
-    def buttons(self) -> list[UIButton]:
-        """Return the buttons used to control the board."""
-
-    @property
-    @abstractmethod
-    def sliders(self) -> list[UIElement]:
-        """Return the sliders used to control the board."""
+        if self._screen is None:
+            raise RuntimeError("UI screen has not been configured")
+        return self._screen
 
     def render(self, board_state: np.ndarray) -> None:
         """Draw the current board and ensure native controls exist.
@@ -177,7 +193,7 @@ class UIBuilderError(RuntimeError):
     """Report invalid UI builder operation order or incomplete products."""
 
 
-class UIBuilder(ABC):
+class UIBuilder(ABC, Generic[WindowT, GridT, ButtonT, SliderT]):
     """Define the interface for building UI objects in a prescribed sequence."""
 
     def __init__(self) -> None:
@@ -191,8 +207,7 @@ class UIBuilder(ABC):
         """
         self._reset()
 
-    @abstractmethod
-    def _reset() -> None:
+    def _reset(self) -> None:
         """Clear builder state so it can construct another UI.
 
         Args:
@@ -201,6 +216,10 @@ class UIBuilder(ABC):
         Returns:
             None.
         """
+        self.screen: WindowT | None = None
+        self.grid: GridT | None = None
+        self.buttons: list[ButtonT] = []
+        self.sliders: list[SliderT] = []
 
     @abstractmethod
     def build_window(self, width: int, height: int) -> None:

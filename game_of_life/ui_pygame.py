@@ -300,7 +300,7 @@ class PygameUISlider(UIElement):
             self.publish(self.event, self.value)
 
 
-class PygameUI(UI, EventSubscriber):
+class PygameUI(UI[PygameUIWindow, PygameUIGrid, PygameUIButton, PygameUISlider], EventSubscriber):
     """Implement UI input, rendering, and frame pacing with Pygame."""
 
     def __init__(self, screen: PygameUIWindow, grid: PygameUIGrid,
@@ -316,34 +316,14 @@ class PygameUI(UI, EventSubscriber):
         Returns:
             None.
         """
-        super().__init__()
-        self._screen = screen
-        self._screen.setup()
-        self._grid = grid
-        self._buttons = buttons
-        self._sliders = sliders or []
+        super().__init__(screen, grid, buttons, sliders)
+        self.screen.setup()
         # This clock only caps UI frames. Simulation generations are scheduled
         # separately by Ticker using its injected monotonic Clock.
         self.frame_clock = pygame.time.Clock()
-        for element in [*self._buttons, *self._sliders]:
+        for element in [*self.buttons, *self.sliders]:
             element: UIElement
             element.attach(self)
-
-    @property
-    def screen(self) -> PygameUIWindow:
-        return self._screen
-
-    @property
-    def grid(self) -> PygameUIGrid:
-        return self._grid
-
-    @property
-    def buttons(self) -> list[PygameUIButton]:
-        return self._buttons
-
-    @property
-    def sliders(self) -> list[PygameUISlider]:
-        return self._sliders
 
     def render(self, board_state: np.ndarray) -> None:
         """Draw the board and controls, then present the frame.
@@ -446,22 +426,8 @@ class PygameUI(UI, EventSubscriber):
             slider.update_drag(event.pos[0])
 
 
-class PygameUIBuilder(UIBuilder):
+class PygameUIBuilder(UIBuilder[PygameUIWindow, PygameUIGrid, PygameUIButton, PygameUISlider]):
     """Build complete Pygame UIs while enforcing component construction order."""
-
-    def _reset(self) -> None:
-        """Clear builder state so it can construct another UI.
-
-        Args:
-            None.
-
-        Returns:
-            None.
-        """
-        self.screen: PygameUIWindow | None = None
-        self.grid: PygameUIGrid | None = None
-        self.buttons: list[PygameUIButton] = []
-        self.sliders: list[PygameUISlider] = []
 
     def build_window(self, width: int, height: int) -> None:
         """Start building a UI by creating its window.

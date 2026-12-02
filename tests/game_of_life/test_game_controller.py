@@ -6,7 +6,7 @@ import pytest
 from game_of_life.event_handling import Event, EventPublisher, EventType, TickSource
 from game_of_life.game_controller import GameController
 from game_of_life.simulation import Simulation
-from game_of_life.ui import UI, UIButton, UIElement, UIWindow
+from game_of_life.ui import UI, UIElement, UIWindow
 
 
 class IncrementingRuleset:
@@ -28,14 +28,6 @@ class NullUI(UI):
     @property
     def screen(self) -> UIWindow:
         raise NotImplementedError("NullUI does not expose a screen")
-
-    @property
-    def buttons(self) -> list[UIButton]:
-        return []
-
-    @property
-    def sliders(self) -> list[UIElement]:
-        return []
 
     def render(self, board_state: Any) -> None:
         """Ignore rendering requests."""
