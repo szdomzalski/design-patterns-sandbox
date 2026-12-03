@@ -275,6 +275,13 @@ class ApplicationConfig:
         self.ui.grid.cell_size(self.simulation.cells_x, self.simulation.cells_y)
 
 
+# TODO(configurator): split the public configuration model into separate
+# ApplicationConfig and GameConfig dataclasses. ApplicationConfig should own
+# UIConfig, and GameConfig should own SimulationSpec.
+# TODO(configurator): add app/game-only adapters and preserve
+# ApplicationConfig.from_mapping() as a compatibility adapter for legacy files.
+
+
 class ApplicationConfigAdapter:
     """Adapt a format-independent mapping to validated application settings."""
 

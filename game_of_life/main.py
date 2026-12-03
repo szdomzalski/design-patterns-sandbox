@@ -14,6 +14,14 @@ from .ui_factory import UIBuilderFactory
 
 DEFAULT_CONFIG_PATH = os.path.join(
     os.path.dirname(__file__), 'config', 'ui_config.json')
+DEFAULT_APP_CONFIG_PATH = os.path.join(
+    os.path.dirname(__file__), 'config', 'app_config.json')
+DEFAULT_GAME_CONFIG_PATH = os.path.join(
+    os.path.dirname(__file__), 'config', 'game_config.json')
+
+# TODO(configurator): replace the single --config path with --app-config and
+# --game-config arguments. Keep --config as a deprecated compatibility option
+# until split-config loading is complete.
 
 
 def compose_game(config_path: str, clock: Clock) -> GameController:
