@@ -2,3 +2,6 @@
 __pycache__
 .vscode
 *.log
+.venv
+.github
+AGENTS.md

@@ -1,0 +1,8 @@
+{
+  "cells_x": 40,
+  "cells_y": 30,
+  "alive_probability": 0.2,
+  "random_seed": 42,
+  "updates_per_second": 10,
+  "ruleset": "classic"
+}
