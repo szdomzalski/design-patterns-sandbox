@@ -9,6 +9,7 @@ from game_of_life.config_loader import (
     ConfigError,
     ConfigLoaderFactory,
     ConfigLoaderFactoryError,
+    GameConfigAdapter,
     GridSpec,
     SimulationSpec,
     SliderSpec,
@@ -67,6 +68,23 @@ def test_yml_extension_uses_yaml_loader(tmp_path: Path) -> None:
     config_path.write_text((CONFIG_DIR / "ui_config.yaml").read_text())
 
     assert ConfigLoaderFactory.create(str(config_path)).get_config() == expected_config()
+
+
+def test_game_config_adapter_accepts_bundled_game_config() -> None:
+    data = json.loads((CONFIG_DIR / "game_config.json").read_text())
+
+    assert GameConfigAdapter.from_mapping(data) == expected_config().simulation
+
+
+def test_game_config_adapter_reports_missing_and_invalid_fields() -> None:
+    data = json.loads((CONFIG_DIR / "game_config.json").read_text())
+    del data["cells_x"]
+    with pytest.raises(ConfigError, match="Missing or incorrect game configuration field: 'cells_x'"):
+        GameConfigAdapter.from_mapping(data)
+
+    data["cells_x"] = 0
+    with pytest.raises(ConfigError, match="cells_x must be a positive integer"):
+        GameConfigAdapter.from_mapping(data)
 
 
 @pytest.mark.parametrize(("extension", "content"), [

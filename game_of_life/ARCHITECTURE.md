@@ -60,8 +60,9 @@ current runtime.
 
 ### Planned implementation sequence
 
-1. Add `AppConfig` and `GameConfig` dataclasses, then add format-independent
-   adapters that validate each document separately.
+1. Reuse `SimulationSpec` as the game settings model and adapt game documents
+   independently. Add an independently validated app configuration model and
+   adapter, keeping slider initialization dependent on the selected game speed.
 2. Keep `ApplicationConfig` as the composed result of an app config and a game
    config. Continue accepting existing combined `ui_config.*` files while
    migration is in progress.
@@ -89,4 +90,6 @@ current runtime.
 The configurator should provide sensible presets, expose validation errors
 beside their fields, and distinguish a saved draft from a valid launch
 configuration. Implementation should remain engine-independent so the same
-workflow can serve Pygame, Tkinter, or a future UI.
+workflow can serve Pygame, Tkinter, or a future UI. The starting board editor
+should support an empty or randomly generated board and allow individual cells
+to be toggled before launch.

@@ -275,11 +275,24 @@ class ApplicationConfig:
         self.ui.grid.cell_size(self.simulation.cells_x, self.simulation.cells_y)
 
 
-# TODO(configurator): split the public configuration model into separate
-# ApplicationConfig and GameConfig dataclasses. ApplicationConfig should own
-# UIConfig, and GameConfig should own SimulationSpec.
-# TODO(configurator): add app/game-only adapters and preserve
-# ApplicationConfig.from_mapping() as a compatibility adapter for legacy files.
+class GameConfigAdapter:
+    """Adapt a game configuration mapping to validated simulation settings."""
+
+    @staticmethod
+    def from_mapping(data: Mapping[str, Any]) -> SimulationSpec:
+        if not isinstance(data, Mapping):
+            raise ConfigError("configuration root must be a mapping")
+        try:
+            return SimulationSpec(
+                cells_x=data['cells_x'],
+                cells_y=data['cells_y'],
+                alive_probability=data['alive_probability'],
+                random_seed=data['random_seed'],
+                updates_per_second=data['updates_per_second'],
+                ruleset=data['ruleset'],
+            )
+        except (KeyError, TypeError) as e:
+            raise ConfigError(f"Missing or incorrect game configuration field: {e}") from e
 
 
 class ApplicationConfigAdapter:
@@ -297,15 +310,7 @@ class ApplicationConfigAdapter:
         """
         if not isinstance(data, Mapping):
             raise ConfigError("configuration root must be a mapping")
-        simulation = data['simulation']
-        simulation_spec = SimulationSpec(
-            cells_x=simulation['cells_x'],
-            cells_y=simulation['cells_y'],
-            alive_probability=simulation['alive_probability'],
-            random_seed=simulation['random_seed'],
-            updates_per_second=simulation['updates_per_second'],
-            ruleset=simulation['ruleset'],
-        )
+        simulation_spec = GameConfigAdapter.from_mapping(data['simulation'])
         window = data['window']
         grid = data['grid']
         buttons = tuple(
