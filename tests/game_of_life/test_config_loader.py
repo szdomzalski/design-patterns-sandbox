@@ -1,10 +1,12 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from game_of_life.config_loader import (
     ApplicationConfig,
+    AppConfigAdapter,
     ButtonSpec,
     ConfigError,
     ConfigLoaderFactory,
@@ -14,6 +16,7 @@ from game_of_life.config_loader import (
     SimulationSpec,
     SliderSpec,
     UIConfig,
+    UIEngine,
     WindowSpec,
     XMLConfigLoader,
 )
@@ -44,7 +47,7 @@ def expected_config() -> ApplicationConfig:
             sliders=(
                 SliderSpec(150, 740, 500, 20, 1.0, 50.0, 10.0, EventType.SPEED_CHANGE),
             ),
-            engine="pygame",
+            engine=UIEngine.PYGAME,
         ),
     )
 
@@ -85,6 +88,36 @@ def test_game_config_adapter_reports_missing_and_invalid_fields() -> None:
     data["cells_x"] = 0
     with pytest.raises(ConfigError, match="cells_x must be a positive integer"):
         GameConfigAdapter.from_mapping(data)
+
+
+def test_split_config_adapters_compose_to_legacy_configuration() -> None:
+    app_data = json.loads((CONFIG_DIR / "app_config.json").read_text())
+    game_data = json.loads((CONFIG_DIR / "game_config.json").read_text())
+
+    app = AppConfigAdapter.from_mapping(app_data)
+    game = GameConfigAdapter.from_mapping(game_data)
+
+    assert app.engine is UIEngine.PYGAME
+    assert app.compose_application(game) == expected_config()
+
+
+def test_app_config_is_validated_before_combining_with_game() -> None:
+    data = json.loads((CONFIG_DIR / "app_config.json").read_text())
+    data["sliders"][0]["max_value"] = 0
+
+    with pytest.raises(ConfigError, match="slider.min_value must be less"):
+        AppConfigAdapter.from_mapping(data)
+
+
+def test_combining_app_and_game_validates_speed_and_board_size() -> None:
+    data = json.loads((CONFIG_DIR / "app_config.json").read_text())
+    app = AppConfigAdapter.from_mapping(data)
+    game = expected_config().simulation
+
+    with pytest.raises(ConfigError, match="slider.initial_value must be within"):
+        app.compose_application(replace(game, updates_per_second=51))
+    with pytest.raises(ConfigError, match="divisible by board dimensions"):
+        app.compose_application(replace(game, cells_x=39))
 
 
 @pytest.mark.parametrize(("extension", "content"), [
@@ -187,13 +220,13 @@ def test_rejects_invalid_simulation_settings() -> None:
         )
 
 
-def test_rejects_blank_ui_engine() -> None:
-    with pytest.raises(ConfigError, match="engine must be a non-empty string"):
-        UIConfig(
-            window=WindowSpec(100, 100),
-            grid=GridSpec(100, 100),
-            engine=" ",
-        )
+@pytest.mark.parametrize("engine", [" ", "unknown", 1])
+def test_rejects_unsupported_ui_engine(engine: object) -> None:
+    data = json.loads((CONFIG_DIR / "app_config.json").read_text())
+    data["engine"] = engine
+
+    with pytest.raises(ConfigError, match="Unknown UI engine"):
+        AppConfigAdapter.from_mapping(data)
 
 
 def test_rejects_non_integer_simulation_speed() -> None:

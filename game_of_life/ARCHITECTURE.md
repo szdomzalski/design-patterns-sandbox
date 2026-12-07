@@ -58,6 +58,10 @@ The JSON examples in `config/app_config.json` and `config/game_config.json`
 are a skeleton of that target shape. They are intentionally not used by the
 current runtime.
 
+`UIConfigTemplate` holds presentation settings independently of the game.
+Composing it with `SimulationSpec` resolves slider values and produces the
+launch-ready `UIConfig` and `ApplicationConfig`.
+
 ### Planned implementation sequence
 
 1. Reuse `SimulationSpec` as the game settings model and adapt game documents

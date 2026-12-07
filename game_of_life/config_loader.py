@@ -1,5 +1,7 @@
 """Load, normalize, and validate configuration for the Game of Life application."""
 
+from __future__ import annotations
+
 import json
 import math
 import os
@@ -8,6 +10,7 @@ import xml.etree.ElementTree as ET
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
 import yaml
@@ -23,6 +26,13 @@ ALLOWED_BUTTON_EVENTS = frozenset({
 
 class ConfigError(Exception):
     """Report invalid or unreadable application configuration."""
+
+
+class UIEngine(StrEnum):
+    """Identify a supported UI engine."""
+
+    PYGAME = "pygame"
+    TKINTER = "tkinter"
 
 
 def _require_positive_int(value: int, field_name: str) -> None:
@@ -190,6 +200,34 @@ class ButtonSpec:
 
 
 @dataclass(frozen=True)
+class SliderTemplate:
+    """Describe a slider before its initial simulation speed is known."""
+
+    x: int
+    y: int
+    width: int
+    height: int
+    min_value: float
+    max_value: float
+    event: EventType
+
+    def __post_init__(self) -> None:
+        """Validate slider geometry, range, and event."""
+        _require_non_negative_int(self.x, "slider.x")
+        _require_non_negative_int(self.y, "slider.y")
+        _require_positive_int(self.width, "slider.width")
+        _require_positive_int(self.height, "slider.height")
+        _require_number(self.min_value, "slider.min_value")
+        _require_number(self.max_value, "slider.max_value")
+        if self.event is not EventType.SPEED_CHANGE:
+            raise ConfigError("slider.event must be SPEED_CHANGE")
+        if self.min_value <= 0:
+            raise ConfigError("slider.min_value must be greater than zero")
+        if self.min_value >= self.max_value:
+            raise ConfigError("slider.min_value must be less than slider.max_value")
+
+
+@dataclass(frozen=True)
 class SliderSpec:
     """Describe a bounded slider and the event carrying its current value."""
 
@@ -203,29 +241,71 @@ class SliderSpec:
     event: EventType
 
     def __post_init__(self) -> None:
-        """Validate slider geometry, value range, and event after field assignment.
-
-        Args:
-            None.
-
-        Returns:
-            None.
-        """
-        _require_non_negative_int(self.x, "slider.x")
-        _require_non_negative_int(self.y, "slider.y")
-        _require_positive_int(self.width, "slider.width")
-        _require_positive_int(self.height, "slider.height")
-        _require_number(self.min_value, "slider.min_value")
-        _require_number(self.max_value, "slider.max_value")
+        """Validate the slider and its initial value."""
+        SliderTemplate(
+            self.x, self.y, self.width, self.height,
+            self.min_value, self.max_value, self.event,
+        )
         _require_number(self.initial_value, "slider.initial_value")
-        if self.event is not EventType.SPEED_CHANGE:
-            raise ConfigError("slider.event must be SPEED_CHANGE")
-        if self.min_value <= 0:
-            raise ConfigError("slider.min_value must be greater than zero")
-        if self.min_value >= self.max_value:
-            raise ConfigError("slider.min_value must be less than slider.max_value")
         if not self.min_value <= self.initial_value <= self.max_value:
             raise ConfigError("slider.initial_value must be within the configured range")
+
+
+def _validate_layout(
+        window: WindowSpec,
+        grid: GridSpec,
+        controls: tuple[ButtonSpec | SliderSpec | SliderTemplate, ...],
+        engine: UIEngine) -> None:
+    """Validate the selected engine and the layout within the window."""
+    if not isinstance(engine, UIEngine):
+        raise ConfigError("engine must be a supported UI engine")
+    if grid.width > window.width or grid.height > window.height:
+        raise ConfigError("grid dimensions must fit inside the window")
+    for control in controls:
+        if control.x + control.width > window.width or control.y + control.height > window.height:
+            raise ConfigError("UI controls must fit inside the window")
+
+
+@dataclass(frozen=True)
+class UIConfigTemplate:
+    """Collect UI settings before simulation-dependent values are resolved."""
+
+    window: WindowSpec
+    grid: GridSpec
+    buttons: tuple[ButtonSpec, ...] = ()
+    sliders: tuple[SliderTemplate, ...] = ()
+    engine: UIEngine = UIEngine.PYGAME
+
+    def __post_init__(self) -> None:
+        """Validate presentation settings without requiring simulation settings."""
+        _validate_layout(self.window, self.grid, (*self.buttons, *self.sliders), self.engine)
+
+    def compose_application(self, simulation: SimulationSpec) -> ApplicationConfig:
+        """Combine presentation settings with the selected simulation.
+
+        Args:
+            simulation: Validated simulation settings.
+
+        Returns:
+            Application configuration with cross-boundary validation applied.
+        """
+        return ApplicationConfig(
+            simulation=simulation,
+            ui=UIConfig(
+                window=self.window,
+                grid=self.grid,
+                buttons=self.buttons,
+                sliders=tuple(
+                    SliderSpec(
+                        slider.x, slider.y, slider.width, slider.height,
+                        slider.min_value, slider.max_value,
+                        simulation.updates_per_second, slider.event,
+                    )
+                    for slider in self.sliders
+                ),
+                engine=self.engine,
+            ),
+        )
 
 
 @dataclass(frozen=True)
@@ -236,7 +316,7 @@ class UIConfig:
     grid: GridSpec
     buttons: tuple[ButtonSpec, ...] = ()
     sliders: tuple[SliderSpec, ...] = ()
-    engine: str = 'pygame'
+    engine: UIEngine = UIEngine.PYGAME
 
     def __post_init__(self) -> None:
         """Validate relationships between the window, grid, and controls.
@@ -247,13 +327,7 @@ class UIConfig:
         Returns:
             None.
         """
-        if not isinstance(self.engine, str) or not self.engine.strip():
-            raise ConfigError("engine must be a non-empty string")
-        if self.grid.width > self.window.width or self.grid.height > self.window.height:
-            raise ConfigError("grid dimensions must fit inside the window")
-        for control in (*self.buttons, *self.sliders):
-            if control.x + control.width > self.window.width or control.y + control.height > self.window.height:
-                raise ConfigError("UI controls must fit inside the window")
+        _validate_layout(self.window, self.grid, (*self.buttons, *self.sliders), self.engine)
 
 
 @dataclass(frozen=True)
@@ -280,6 +354,14 @@ class GameConfigAdapter:
 
     @staticmethod
     def from_mapping(data: Mapping[str, Any]) -> SimulationSpec:
+        """Convert a game configuration mapping to validated simulation settings.
+
+        Args:
+            data: Format-independent game configuration.
+
+        Returns:
+            Validated simulation settings.
+        """
         if not isinstance(data, Mapping):
             raise ConfigError("configuration root must be a mapping")
         try:
@@ -295,79 +377,61 @@ class GameConfigAdapter:
             raise ConfigError(f"Missing or incorrect game configuration field: {e}") from e
 
 
-class ApplicationConfigAdapter:
-    """Adapt a format-independent mapping to validated application settings."""
+class AppConfigAdapter:
+    """Adapt a format-independent mapping to validated presentation settings."""
 
     @staticmethod
-    def from_mapping(data: Mapping[str, Any]) -> ApplicationConfig:
-        """Convert parsed configuration data to validated application settings.
+    def from_mapping(data: Mapping[str, Any]) -> UIConfigTemplate:
+        """Convert a presentation mapping to a validated UI template.
 
         Args:
-            data: Format-independent configuration mapping.
+            data: Format-independent presentation configuration.
 
         Returns:
-            Validated application configuration.
+            Validated UI template.
         """
         if not isinstance(data, Mapping):
             raise ConfigError("configuration root must be a mapping")
-        simulation_spec = GameConfigAdapter.from_mapping(data['simulation'])
-        window = data['window']
-        grid = data['grid']
-        buttons = tuple(
-            ButtonSpec(
-                label=button['label'],
-                width=button['width'],
-                height=button['height'],
-                x=button['x'],
-                y=button['y'],
-                event=ApplicationConfigAdapter._event_type(button['event']),
+        try:
+            engine_name = data.get('engine', UIEngine.PYGAME)
+            try:
+                engine = UIEngine(engine_name)
+            except (ValueError, TypeError) as error:
+                raise ConfigError(f"Unknown UI engine: {engine_name!r}") from error
+            window = data['window']
+            grid = data['grid']
+            buttons = tuple(
+                ButtonSpec(
+                    label=button['label'],
+                    width=button['width'],
+                    height=button['height'],
+                    x=button['x'],
+                    y=button['y'],
+                    event=AppConfigAdapter._event_type(button['event']),
+                )
+                for button in data.get('buttons', [])
             )
-            for button in data.get('buttons', [])
-        )
-        sliders = tuple(
-            ApplicationConfigAdapter._slider_spec(slider, simulation_spec)
-            for slider in data.get('sliders', [])
-        )
-        return ApplicationConfig(
-            simulation=simulation_spec,
-            ui=UIConfig(
+            sliders = tuple(
+                SliderTemplate(
+                    x=slider['x'],
+                    y=slider['y'],
+                    width=slider['width'],
+                    height=slider['height'],
+                    min_value=slider['min_value'],
+                    max_value=slider['max_value'],
+                    event=AppConfigAdapter._event_type(slider['event']),
+                )
+                for slider in data.get('sliders', [])
+            )
+            return UIConfigTemplate(
                 window=WindowSpec(width=window['width'], height=window['height']),
                 grid=GridSpec(width=grid['width'], height=grid['height']),
                 buttons=buttons,
                 sliders=sliders,
-                engine=data.get('engine', 'pygame'),
-            ),
-        )
-
-    @staticmethod
-    def _slider_spec(slider: Mapping[str, Any], simulation: SimulationSpec) -> SliderSpec:
-        """Adapt a slider mapping to a validated specification.
-
-        Args:
-            slider: Mapping containing the slider's geometry, range, and event.
-            simulation: Validated simulation settings used to initialize speed sliders.
-
-        Returns:
-            Validated slider specification.
-        """
-        event = ApplicationConfigAdapter._event_type(slider['event'])
-        if event is EventType.SPEED_CHANGE:
-            # Simulation speed is the single source of truth for speed controls.
-            initial_value = simulation.updates_per_second
-        else:
-            # Other slider types own their initial value in UI configuration.
-            initial_value = slider['initial_value']
-
-        return SliderSpec(
-            x=slider['x'],
-            y=slider['y'],
-            width=slider['width'],
-            height=slider['height'],
-            min_value=slider['min_value'],
-            max_value=slider['max_value'],
-            initial_value=initial_value,
-            event=event,
-        )
+                engine=engine,
+            )
+        except (KeyError, TypeError) as error:
+            raise ConfigError(f"Missing or incorrect app configuration field: {error}") from error
 
     @staticmethod
     def _event_type(event_name: str) -> EventType:
@@ -383,6 +447,25 @@ class ApplicationConfigAdapter:
             return EventType[event_name]
         except (KeyError, TypeError) as error:
             raise ConfigError(f"Unknown event type: {event_name!r}") from error
+
+
+class ApplicationConfigAdapter:
+    """Adapt a legacy combined mapping to validated application settings."""
+
+    @staticmethod
+    def from_mapping(data: Mapping[str, Any]) -> ApplicationConfig:
+        """Convert a legacy combined mapping to application settings.
+
+        Args:
+            data: Format-independent legacy configuration.
+
+        Returns:
+            Validated application configuration.
+        """
+        if not isinstance(data, Mapping):
+            raise ConfigError("configuration root must be a mapping")
+        simulation = GameConfigAdapter.from_mapping(data['simulation'])
+        return AppConfigAdapter.from_mapping(data).compose_application(simulation)
 
 
 class ConfigLoader(ABC):

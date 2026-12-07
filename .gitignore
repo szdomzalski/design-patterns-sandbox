@@ -5,3 +5,4 @@ __pycache__
 .venv
 .github
 AGENTS.md
+.pytest_cache
